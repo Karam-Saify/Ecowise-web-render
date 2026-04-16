@@ -1,15 +1,54 @@
-# Environments
+# ── Python ───────────────────────────────────────────────────────
 venv/
-node_modules/
+.venv/
 __pycache__/
-dist/
+*.py[cod]
+*.pyo
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
 
-# Data Artifacts
+# ── Node / Frontend ───────────────────────────────────────────────
+node_modules/
+dist/
+.parcel-cache/
+
+# ── Go ────────────────────────────────────────────────────────────
+Ecowise/bin/
+# Generated code is rebuilt by sqlc — do not commit
+Ecowise/db/generated/
+
+# ── Data artifacts (large / derived — rebuild from raw/) ──────────
 data/interim/
+data/processed/
 data/feature_store/
 data/vectors/
+
+# ── ML model outputs and logs ─────────────────────────────────────
 artifacts/model_outputs/
 artifacts/logs/
+artifacts/charts/
+artifacts/reports/
 
-# OS Files
+# ── Environment files ─────────────────────────────────────────────
+.env
+.env.local
+.env.*.local
+# Keep examples committed so developers know what vars are needed
+!.env.render.example
+
+# ── IDE / editor ─────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# ── OS ────────────────────────────────────────────────────────────
 .DS_Store
+Thumbs.db
+
+# ── Misc ──────────────────────────────────────────────────────────
+*.log
+*.tmp
+.claude/
