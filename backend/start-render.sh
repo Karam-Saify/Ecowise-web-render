@@ -5,11 +5,15 @@ find_python() {
   local candidates=()
 
   if [[ -n "${VENV_ROOT:-}" ]]; then
-    candidates+=("${VENV_ROOT}/bin/python")
+    candidates+=(
+      "${VENV_ROOT}/bin/python"
+      "${VENV_ROOT}/bin/python3"
+    )
   fi
 
   candidates+=(
     "/opt/render/project/src/.venv/bin/python"
+    "/opt/render/project/src/.venv/bin/python3"
     "$(command -v python3 2>/dev/null || true)"
     "$(command -v python 2>/dev/null || true)"
   )
