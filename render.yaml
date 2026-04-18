@@ -4,7 +4,7 @@ services:
     runtime: python
     plan: free
     rootDir: backend
-    buildCommand: pip install -r requirements.txt
+    buildCommand: pip install -r requirements.txt && (ln -sf "$(which python3)" /usr/local/bin/python 2>/dev/null || true)
     startCommand: bash start-render.sh
     healthCheckPath: /health
     envVars:

@@ -65,6 +65,18 @@ class EnrichmentResponse(BaseModel):
 class PipelineStatus(BaseModel):
     status: str
     message: str
+
+class ProjectCatalogItem(BaseModel):
+    project_id: str
+    project_title: str
+    country: Optional[str] = None
+    sector: Optional[str] = None
+    stage: Optional[str] = None
+    archetype: Optional[str] = None
+    sdg_alignment: Optional[str] = None
+
+class ProjectCatalogResponse(BaseModel):
+    projects: List[ProjectCatalogItem]
     
 class SectorDistribution(BaseModel):
     name: str

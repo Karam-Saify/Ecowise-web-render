@@ -12,6 +12,7 @@ from .schemas.responses import (
     AnalyticsOverview,
     EnrichmentResponse,
     MatchListResponse,
+    ProjectCatalogResponse,
     PipelineStatus,
     ReadinessResponse,
     RetrievalListResponse,
@@ -48,6 +49,25 @@ app.add_middleware(
 @app.get("/health")
 def health_check():
     return {"status": "healthy", "version": settings.VERSION}
+
+@app.get("/api/v1/catalog/projects", response_model=ProjectCatalogResponse)
+def list_catalog_projects():
+    if matching_service.projects_df.empty:
+        return {"projects": []}
+
+    rows = []
+    for item in matching_service.projects_df.to_dict(orient="records"):
+        rows.append({
+            "project_id": str(item.get("project_id", "")),
+            "project_title": str(item.get("project_title", "")),
+            "country": item.get("country"),
+            "sector": item.get("sector"),
+            "stage": item.get("stage"),
+            "archetype": item.get("archetype"),
+            "sdg_alignment": item.get("sdg_alignment"),
+        })
+
+    return {"projects": rows}
 
 @app.post("/projects/{project_id}/score-readiness", response_model=ReadinessResponse)
 def score_project_readiness(project_id: str):
