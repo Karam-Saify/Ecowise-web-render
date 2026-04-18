@@ -13,23 +13,10 @@ services:
       - key: ECOWISE_DATABASE_URL
         sync: false
       - key: ML_WORKER_ENABLED
-        value: "false"
+        value: "true"
       - key: ML_WORKER_POLL_INTERVAL_SECONDS
         value: "5"
       - key: ML_WORKER_BATCH_SIZE
         value: "5"
       - key: ML_MAX_MATCH_RESULTS
         value: "10"
-  - type: web
-    name: ecowise-web-staging
-    runtime: static
-    rootDir: frontend
-    buildCommand: npm ci && npm run build
-    staticPublishPath: dist
-    envVars:
-      - key: VITE_API_URL
-        sync: false
-    routes:
-      - type: rewrite
-        source: /*
-        destination: /index.html

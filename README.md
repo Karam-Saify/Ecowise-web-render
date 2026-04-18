@@ -142,13 +142,13 @@ AI readiness scoring + investor/grant/contributor matching
 
 ## Deployment
 
-All three services are deployed on Render. The root `render.yaml` handles the Python service and frontend static site. The Go API has its own `Ecowise/render.yaml`.
+All three services are deployed on Render, but they do not all use the same blueprint file.
 
 | Service | Render name | Config |
 |---|---|---|
 | Go API | `ecowise-api-staging` | `Ecowise/render.yaml` |
 | Python ML | `ecowise-ml-staging` | `render.yaml` (root) |
-| Frontend | `ecowise-web-staging` | `render.yaml` (root) |
+| Frontend | `ecowise-web-staging` | `Ecowise-web/render.yaml` |
 
 ---
 
