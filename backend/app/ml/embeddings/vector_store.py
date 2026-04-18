@@ -1,8 +1,12 @@
+from typing import TYPE_CHECKING
+
 import numpy as np
 import pandas as pd
-from sentence_transformers import SentenceTransformer
 from sklearn.metrics.pairwise import cosine_similarity
 import logging
+
+if TYPE_CHECKING:
+    from sentence_transformers import SentenceTransformer
 
 class SemanticVectorStore:
     """
@@ -11,16 +15,18 @@ class SemanticVectorStore:
     """
     def __init__(self, model_name: str = 'all-MiniLM-L6-v2'):
         self.model_name = model_name
-        self.encoder = None
+        self.encoder: "SentenceTransformer | None" = None
         self._encoder_unavailable = False
 
-    def _get_encoder(self) -> SentenceTransformer | None:
+    def _get_encoder(self) -> "SentenceTransformer | None":
         if self._encoder_unavailable:
             return None
 
         if self.encoder is None:
             logging.info(f"Loading SemanticVectorStore model: {self.model_name}")
             # Lazy-load embeddings so the API can boot within tight memory limits.
+            from sentence_transformers import SentenceTransformer
+
             try:
                 self.encoder = SentenceTransformer(self.model_name, local_files_only=True)
             except Exception as local_exc:
