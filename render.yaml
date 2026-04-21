@@ -1,5 +1,48 @@
 services:
   - type: web
+    name: ecowise-web-staging
+    runtime: static
+    plan: free
+    rootDir: Ecowise-web/frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    envVars:
+      - key: VITE_API_URL
+        sync: false
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+
+  - type: web
+    name: ecowise-api-staging
+    runtime: go
+    plan: starter
+    rootDir: Ecowise
+    buildCommand: go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest && sqlc generate && go build -o bin/ecowise main.go
+    startCommand: ./bin/ecowise
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: JWT_ISSUER
+        value: ecowise
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: INTELLIGENCE_API_URL
+        sync: false
+      - key: ECOWISE_DB_SCHEMA
+        value: ecowise
+      - key: ORCHESTRATION_WORKER_ENABLED
+        value: "true"
+      - key: ORCHESTRATION_POLL_INTERVAL_SECONDS
+        value: "5"
+      - key: ORCHESTRATION_BATCH_SIZE
+        value: "10"
+
+  - type: web
     name: ecowise-ml-staging
     runtime: python
     plan: free

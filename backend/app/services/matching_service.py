@@ -9,6 +9,7 @@ import pandas as pd
 from ..ml.embeddings.vector_store import SemanticVectorStore
 from ..ml.explainability.llm_enricher import LLMEnricherStub
 from ..ml.features.pair_featurizer import PairFeaturizer
+from ..ml.features.text_composer import TextComposer
 from ..ml.matchers.investor_matcher import InvestorMatcher
 from ..ml.matchers.volunteer_matcher import VolunteerMatcher
 from ..ml.retrievers.activity_retriever import ActivityRetriever
@@ -45,6 +46,7 @@ class GlobalMatchingService:
         # Modules
         self.vector_store = SemanticVectorStore()
         self.featurizer = PairFeaturizer()
+        self.text_composer = TextComposer()
         self.investor_matcher = InvestorMatcher(self.featurizer)
         self.volunteer_matcher = VolunteerMatcher()
         self.grant_retriever = GrantRetriever(self.vector_store)
@@ -174,6 +176,71 @@ class GlobalMatchingService:
             "total_activities": len(self.activities_df),
             "sector_distribution": dist,
         }
+
+    # ------------------------------------------------------------------
+    # DB-driven loading: reads Ecowise PostgreSQL directly and
+    # rebuilds the in-memory feature store + vectors from live data.
+    # ------------------------------------------------------------------
+    def load_from_db(self):
+        """
+        Ingest projects, volunteers, and investors straight from the
+        Ecowise PostgreSQL DB, run the feature pipeline, and hot-swap
+        the in-memory DataFrames + embeddings.
+
+        This is equivalent to running:
+            scripts/ingest/load_from_db.py
+            scripts/build_features/feature_pipeline.py
+        but without touching disk (vectors are regenerated in RAM).
+        """
+        try:
+            from scripts.ingest.load_from_db import ingest_from_db
+            from scripts.build_features.feature_pipeline import run_pipeline
+            from scripts.normalize.taxonomy import build_entity_canonical
+
+            logging.info("DB ingest: loading from PostgreSQL...")
+            ingest_from_db()
+            logging.info("DB ingest: rebuilding feature store...")
+            run_pipeline()
+            logging.info("DB ingest: reloading artifacts into RAM...")
+            self.load_artifacts()
+        except Exception as exc:
+            logging.error("load_from_db failed: %s", exc)
+            raise
+
+    # ------------------------------------------------------------------
+    # On-demand matching for a single project identified by its DB id.
+    # Returns (volunteer_matches, investor_matches) without touching disk.
+    # ------------------------------------------------------------------
+    def match_project_by_db_id(self, project_id: int, top_k: int = 10) -> tuple[list, list]:
+        """
+        Run matching for a live project row pulled from the in-memory
+        feature store, keyed by integer DB id.
+        """
+        if self.projects_df.empty:
+            return [], []
+
+        mask = self.projects_df["project_id"].astype(str) == str(project_id)
+        matches = self.projects_df[mask]
+        if matches.empty:
+            return [], []
+
+        project = matches.iloc[0].to_dict()
+        text_full = project.get("text_full", "")
+
+        vol_sims = (
+            self.vector_store.query_similarity(text_full, self.volunteer_embs)
+            if isinstance(text_full, str) and text_full and self.volunteer_embs.size > 0
+            else None
+        )
+        inv_sims = (
+            self.vector_store.query_similarity(text_full, self.investor_embs)
+            if isinstance(text_full, str) and text_full and self.investor_embs.size > 0
+            else None
+        )
+
+        volunteers = self.volunteer_matcher.match(project, self.volunteers_df, vol_sims, top_k)
+        investors  = self.investor_matcher.match(project, self.investors_df, inv_sims, top_k)
+        return volunteers, investors
 
     def trigger_orchestration_script(self, script_name: str):
         script_path = self.base_dir / "scripts" / script_name
