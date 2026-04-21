@@ -142,35 +142,13 @@ AI readiness scoring + investor/grant/contributor matching
 
 ## Deployment
 
-All three services are deployed from the root Render blueprint:
+All three services are deployed on Render, but they do not all use the same blueprint file.
 
-- [`render.yaml`](render.yaml)
-
-That blueprint defines:
-
-| Service | Render name | Root dir |
+| Service | Render name | Config |
 |---|---|---|
-| Go API | `ecowise-api-staging` | `Ecowise` |
-| Python ML | `ecowise-ml-staging` | `backend` |
-| Frontend | `ecowise-web-staging` | `Ecowise-web/frontend` |
-
-This repo is now the deployment control plane. The old service-local blueprints are no longer the source of truth.
-
----
-
-## Root Ops Commands
-
-Use the root scripts when you want one clean entrypoint for setup, checks, and smoke validation.
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\bootstrap.ps1
-powershell -ExecutionPolicy Bypass -File scripts\check.ps1
-powershell -ExecutionPolicy Bypass -File scripts\smoke.ps1 -ApiUrl http://localhost:8080 -MlUrl http://localhost:8000 -FrontendUrl http://localhost:5173
-```
-
-- `bootstrap.ps1` checks tool availability and creates missing local `.env` files from the Render examples.
-- `check.ps1` runs the repo audit, validates the root `render.yaml`, runs frontend typecheck when dependencies exist, and runs Go/Python tests when those toolchains are available.
-- `smoke.ps1` verifies the local or deployed frontend, Go API health, and ML health endpoints from one place.
+| Go API | `ecowise-api-staging` | `Ecowise/render.yaml` |
+| Python ML | `ecowise-ml-staging` | `render.yaml` (root) |
+| Frontend | `ecowise-web-staging` | `Ecowise-web/render.yaml` |
 
 ---
 

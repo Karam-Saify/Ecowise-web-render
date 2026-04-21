@@ -30,7 +30,6 @@ artifacts/model_outputs/
 artifacts/logs/
 artifacts/charts/
 artifacts/reports/
-artifacts/repo_checkpoints/
 
 # ── Environment files ─────────────────────────────────────────────
 .env

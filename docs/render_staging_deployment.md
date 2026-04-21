@@ -4,19 +4,15 @@ Use this as the shortest reliable path to get the live frontend talking to the l
 
 ## Create These 3 Services
 
-Deploy all 3 services from the root `EcoAI` repo using the root blueprint:
-
-- Blueprint file: `render.yaml`
-
-That blueprint defines:
-
 1. `ecowise-web-staging`
-   - Root dir: `Ecowise-web/frontend`
+   - Repo: `Ecowise-web`
+   - Blueprint file: `Ecowise-web/render.yaml`
    - Important env:
      - `VITE_API_URL=https://<your-ecowise-api-staging>.onrender.com`
 
 2. `ecowise-api-staging`
-   - Root dir: `Ecowise`
+   - Repo: `Ecowise`
+   - Blueprint file: `Ecowise/render.yaml`
    - Important env:
      - `DATABASE_URL`
      - `JWT_SECRET`
@@ -24,9 +20,11 @@ That blueprint defines:
      - `INTELLIGENCE_API_URL=https://<your-ecowise-ml-staging>.onrender.com`
 
 3. `ecowise-ml-staging`
+   - Repo: root `EcoAI` repo
+   - Blueprint file: `render.yaml`
    - Root dir: `backend`
    - Important env:
-     - `ECOWISE_DATABASE_URL`
+      - `ECOWISE_DATABASE_URL`
 
 ## Do It In This Order
 
@@ -68,9 +66,13 @@ ML_MAX_MATCH_RESULTS=10
 VITE_API_URL=https://<your-ecowise-api-staging>.onrender.com
 ```
 
-## Branch Workflow
+## Branch workflow
 
-Use the root `EcoAI` repo as the source of truth for staging deployment. Keep feature work checkpointed before large cleanup or deployment changes.
+Create the same feature branch name in each repo so review is easy:
+
+- `feature/staging-review`
+
+Use that branch when creating the Render services so production stays untouched.
 
 ## Verify In This Order
 
@@ -88,7 +90,7 @@ Use the root `EcoAI` repo as the source of truth for staging deployment. Keep fe
 
 ## Notes
 
-- Use a staging database, never production, for previews.
+- Use a staging database, never production, for branch previews.
 - The frontend should point to the Go API only.
 - The Go API must point to the ML service through `INTELLIGENCE_API_URL`.
 - The full matching display in the UI still depends on read APIs serving persisted `match_result` and `graph_edge`.
