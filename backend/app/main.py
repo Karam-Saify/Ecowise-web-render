@@ -3,6 +3,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 import asyncio
 
+import os
+import logging
+
 from .core.config import settings
 from .services.matching_service import matching_service
 from .services.analytics_service import GlobalAnalyticsService
@@ -17,25 +20,49 @@ from .schemas.responses import (
     ReadinessResponse,
     RetrievalListResponse,
 )
+from .matching.router import router as matching_router
+from .matching.engine import engine as matching_engine
 
+log = logging.getLogger(__name__)
 analytics_service = None
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global analytics_service
     worker_task = None
-    # Startup: Load ML artifacts
+
+    # Legacy ML pipeline (parquet-based) — loads from disk if artifacts exist
     matching_service.load_artifacts()
     analytics_service = GlobalAnalyticsService(matching_service)
     if settings.ML_WORKER_ENABLED:
         worker_task = asyncio.create_task(ml_job_orchestration_service.run_forever())
+
+    # New vector matching engine — loads from DB if DATABASE_URL is set
+    db_url = os.environ.get("ECOWISE_DATABASE_URL", "")
+    if db_url:
+        try:
+            matching_engine.load(db_url)
+            log.info("Matching engine loaded from DB.")
+        except Exception as exc:
+            log.warning("Matching engine failed to load at startup: %s", exc)
+    else:
+        log.warning(
+            "ECOWISE_DATABASE_URL not set — matching engine not loaded. "
+            "Call POST /matching/load after setting the variable."
+        )
+
     yield
-    # Shutdown logic if any
+
     ml_job_orchestration_service.stop()
     if worker_task:
         await worker_task
 
+
 app = FastAPI(title=settings.PROJECT_NAME, version=settings.VERSION, lifespan=lifespan)
+
+# Matching router — all endpoints under /matching/*
+app.include_router(matching_router)
 
 # Allow React app to fetch
 app.add_middleware(
@@ -164,6 +191,61 @@ def get_v2_network_clusters():
 @app.get("/api/v1/analytics/overview", response_model=AnalyticsOverview)
 def get_analytics_overview():
     return matching_service.get_analytics()
+
+@app.post("/api/v1/match/run/{project_id}")
+def run_match_for_project(project_id: int, top_k: int = 10, persist: bool = True):
+    """
+    Run volunteer + investor matching for a single Ecowise project and
+    optionally persist results to the match_result table.
+
+    project_id  — the integer PK from ecowise.project
+    top_k       — max results per match type (default 10)
+    persist     — write results to match_result table (default true)
+
+    The feature store must have been populated first via:
+      POST /api/v1/pipeline/ingest-from-db  (live DB)
+      or
+      POST /api/v1/pipeline/rebuild-features (from existing parquet)
+    """
+    volunteers, investors = matching_service.match_project_by_db_id(project_id, top_k)
+
+    if not volunteers and not investors:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Project {project_id} not found in feature store. "
+                   "Trigger /api/v1/pipeline/ingest-from-db first.",
+        )
+
+    saved = 0
+    if persist:
+        try:
+            saved = save_match_results(project_id, volunteers, investors)
+        except Exception as exc:
+            raise HTTPException(status_code=500, detail=f"Match results computed but DB write failed: {exc}")
+
+    return {
+        "project_id":        project_id,
+        "volunteers_matched": len(volunteers),
+        "investors_matched":  len(investors),
+        "rows_saved":         saved,
+        "volunteers":         volunteers,
+        "investors":          investors,
+    }
+
+
+@app.post("/api/v1/pipeline/ingest-from-db", response_model=PipelineStatus)
+def trigger_db_ingest():
+    """
+    Pull live projects, volunteers, and investors from Ecowise PostgreSQL,
+    rebuild the feature store and embeddings, then reload into RAM.
+    Requires ECOWISE_DATABASE_URL to be set.
+    """
+    try:
+        matching_service.load_from_db()
+        return {"status": "ok", "message": "Ingested from DB and reloaded feature store."}
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
+
 
 @app.post("/api/v1/pipeline/ingest", response_model=PipelineStatus)
 def trigger_data_ingest():
